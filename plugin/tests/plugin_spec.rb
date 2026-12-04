@@ -235,7 +235,7 @@ RSpec.describe 'Masterworks' do
         page = screen('full', device, orientation: 'portrait')
         wait(page)
         src = page.evaluate("document.querySelector('img.image').getAttribute('src')")
-        expect(fixture('portrait')['w'].map { |w| w['i'] }).to include(src[%r{/img/(Q\d+)\.jpg}, 1]) # the archive names a work by its Q-number
+        expect(fixture('portrait')['w'].map { |w| w['i'] }).to include(src[%r{/(Q\d+)\.jpg}, 1]) # the archive names a work by its Q-number (served from tests/fixtures/archive in tests)
       end
     end
   end

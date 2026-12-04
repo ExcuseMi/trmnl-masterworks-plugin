@@ -8,3 +8,8 @@ custom_fields: {}
 
 variables:
   trmnl: {}
+
+# Our picture archive answers TRMNL's servers only (others: one picture per 5 minutes), so local and CI renders take the
+# fixture works' pictures from disk (small copies of the archive's files, one per Q-number in tests/fixtures).
+asset_overrides:
+  "https://trmnl.bettens.dev/masterworks-archive/img/": tests/fixtures/archive
