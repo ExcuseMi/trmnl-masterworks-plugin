@@ -36,6 +36,8 @@ var MIN_POOL = 5; // a movement with fewer works than this is ignored
 // the reported size is device pixels, the CSS size is about 800 px wide on md screens (zoom = reported / 800, a guess that errs on the safe side for lg).
 var CSS_BASE_PX = 800;
 var STEPS = [120, 250, 500, 960, 1280, 1920, 3840]; // the thumbnail widths Wikimedia serves (Commons returns 400 for others)
+var ARCHIVE = 'https://trmnl.bettens.dev/masterworks-archive/img/'; // see archiveSet
+var ARCHIVE_WIDTHS = [800, 1040, 1280, 1872]; // the archive's ?w= variants (app/imaging.py VARIANT_WIDTHS)
 var MAX_STEP = 1920; // 3840 px files are 2 to 9 MB: too heavy for a refresh
 var STEP_TOLERANCE = 0.8; // the next step down is used when it holds at least this part of the width needed
 var DEFAULT_W = 800, DEFAULT_H = 480;
@@ -169,6 +171,25 @@ function thumbUrl(file, width) {
   // a TIFF is thumbnailed as JPEG: .../File.tif/lossy-page1-1280px-File.tif.jpg (the plain name gives HTTP 400)
   var leaf = /\.tiff?$/i.test(f) ? 'lossy-page1-' + width + 'px-' + enc + '.jpg' : width + 'px-' + enc;
   return 'https://upload.wikimedia.org/wikipedia/commons/thumb/' + h.charAt(0) + '/' + h.slice(0, 2) + '/' + enc + '/' + leaf;
+}
+
+/**
+ * The pictures come from our own archive (trmnl-masterworks-server on trmnl.bettens.dev, mirrors every work of main's data
+ * nightly). 2026-12-04: upload.wikimedia.org refused TRMNL's renderer (rate limit by IP) and the device showed an empty frame;
+ * Commons stays the second try (art.alt, in the markup). The archive fits a work into the Frame box (2560x1440, or 1440x2560
+ * for the portrait shard), its ?w= variants into that box scaled to w/2560; never upscaled. Returns [{ url, px }], px the
+ * width the file has, one entry per distinct width, narrowest first.
+ */
+function archiveSet(qid, shape, w, h) {
+  var out = [], seen = {};
+  ARCHIVE_WIDTHS.concat([0]).forEach(function (v) {
+    var k = (v || 2560) / 2560, bw = shape === 'portrait' ? 1440 * k : 2560 * k, bh = shape === 'portrait' ? 2560 * k : 1440 * k;
+    var px = Math.round(w * Math.min(Math.round(bw) / w, Math.round(bh) / h, 1));
+    if (seen[px]) return;
+    seen[px] = 1;
+    out.push({ url: ARCHIVE + qid + '.jpg' + (v ? '?w=' + v : ''), px: px });
+  });
+  return out;
 }
 
 /** Width of the thumbnail to ask for: the smallest standard step that covers what the screen needs, never above the file. */
@@ -1130,8 +1151,11 @@ function artOf(work, shard, set, scr) {
   art.width = geo.full.mode === 'frame' ? thumbWidth(work.w, work.h, fullInf.bandPx[0] * kw, fullInf.bandPx[1] * kh, 'fill') : geo.full.mode === 'gallery' ? thumbWidth(work.w, work.h, geo.full.gallery.pw * kw, geo.full.gallery.ph * kh, 'fill') :
     thumbWidth(work.w, work.h, scr.w * kw, bandFull * kh, 'fill'); // a cropped work is drawn larger than its box
   if (work.r && art.width > work.r) art.width = capStep(work.r); // a PNG-only work: its thumbnail is a PNG, many MB at the wide steps (the build measured and set r)
-  art.url = thumbUrl(work.f, art.width);
-  art.srcset = srcsetOf(work.f, work.w, work.r);
+  art.alt = thumbUrl(work.f, art.width); // Commons, the second try
+  art.altset = srcsetOf(work.f, work.w, work.r);
+  var arch = archiveSet(work.i, shard.shard === 'portrait' ? 'portrait' : 'landscape', work.w, work.h), need = Math.max(art.width, 1);
+  art.url = (arch.filter(function (e) { return e.px >= need; })[0] || arch[arch.length - 1]).url;
+  art.srcset = arch.map(function (e) { return e.url + ' ' + e.px + 'w'; }).join(', ');
   return { art: art, geo: geo };
 }
 
@@ -1197,6 +1221,6 @@ async function run(input) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     run: run, labelColumn: labelColumn, md5: md5, thumbUrl: thumbUrl, thumbWidth: thumbWidth, choose: choose, weightOf: weightOf, screenOf: screenOf,
-    settingsOf: settingsOf, cropPlan: cropPlan, cropAxis: cropAxis, artOf: artOf, framePlan: framePlan, frameBox: frameBox, frameProfileOf: frameProfileOf, AGENDA_ITEMS: AGENDA_ITEMS, FILL_CROP_MAX: FILL_CROP_MAX, icsOccurrences: icsOccurrences, pickAgenda: pickAgenda, fetchAgenda: fetchAgenda, icsUrl: icsUrl, dayNumber: dayNumber, wallToEpoch: wallToEpoch, forecastLine: forecastLine, dayInfo: dayInfo, infoPlace: infoPlace, weatherSentence: weatherSentence, INFO_SIZES: INFO_SIZES, fetchWeather: fetchWeather, latLon: latLon, userZone: userZone, userLocale: userLocale, unitOf: unitOf, validShard: validShard, pick: pick, pickBackup: pickBackup, DATA_BASES: DATA_BASES, cropShare: cropShare, modeFor: modeFor, flag: flag, AUTO_CROP_MAX: AUTO_CROP_MAX, galleryFor: galleryFor, whoLine: whoLine, detailLine: detailLine, srcsetOf: srcsetOf, artOf: artOf, HISTORY: HISTORY, SHARDS: SHARDS, ICS_PARSE_MS: ICS_PARSE_MS, zoneCalls: function () { return zoneLookups; },
+    settingsOf: settingsOf, cropPlan: cropPlan, cropAxis: cropAxis, artOf: artOf, archiveSet: archiveSet, framePlan: framePlan, frameBox: frameBox, frameProfileOf: frameProfileOf, AGENDA_ITEMS: AGENDA_ITEMS, FILL_CROP_MAX: FILL_CROP_MAX, icsOccurrences: icsOccurrences, pickAgenda: pickAgenda, fetchAgenda: fetchAgenda, icsUrl: icsUrl, dayNumber: dayNumber, wallToEpoch: wallToEpoch, forecastLine: forecastLine, dayInfo: dayInfo, infoPlace: infoPlace, weatherSentence: weatherSentence, INFO_SIZES: INFO_SIZES, fetchWeather: fetchWeather, latLon: latLon, userZone: userZone, userLocale: userLocale, unitOf: unitOf, validShard: validShard, pick: pick, pickBackup: pickBackup, DATA_BASES: DATA_BASES, cropShare: cropShare, modeFor: modeFor, flag: flag, AUTO_CROP_MAX: AUTO_CROP_MAX, galleryFor: galleryFor, whoLine: whoLine, detailLine: detailLine, srcsetOf: srcsetOf, artOf: artOf, HISTORY: HISTORY, SHARDS: SHARDS, ICS_PARSE_MS: ICS_PARSE_MS, zoneCalls: function () { return zoneLookups; },
   };
 }

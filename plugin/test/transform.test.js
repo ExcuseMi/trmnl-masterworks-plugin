@@ -190,7 +190,8 @@ test('run: picks a work, builds the thumbnail URL at a standard width, saves the
   assert.strictEqual(out.geo.full.mode, 'gallery'); // a 4:3 work on a 16:9 screen: a fill would crop 25 %
   assert.ok(out.geo.full.gallery.a > 0 && out.geo.full.gallery.label.who.length > 0);
   assert.deepStrictEqual(out.filters_relaxed, []);
-  assert.match(out.art.url, /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/File_1\.jpg\/\d+px-File_1\.jpg$/);
+  assert.match(out.art.url, /^https:\/\/trmnl\.bettens\.dev\/masterworks-archive\/img\/Q1\.jpg(\?w=\d+)?$/); // our archive first
+  assert.match(out.art.alt, /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/thumb\/[0-9a-f]\/[0-9a-f]{2}\/File_1\.jpg\/\d+px-File_1\.jpg$/); // Commons second
   assert.deepStrictEqual(out.trmnl_state, { h: [1] });
   assert.strictEqual(out.geo.full.fit, 'cover');
 });
@@ -641,8 +642,8 @@ test('a PNG-only work asks for its small thumbnail step, never a wider one (Corn
   const sizes = async (extra) => {
     globalThis.fetch = answer(shard([{ w: 3336, h: 2648, f: 'Cornard Wood.png', ...extra }]));
     const out = await t.run(input({ device: { width: 2560, height: 1440, model: 'frame', orientation: 'landscape' } }));
-    const widths = out.art.srcset.split(', ').map((x) => Number(x.split(' ')[1].replace('w', '')));
-    return { url: out.art.url, width: out.art.width, max: Math.max(...widths) };
+    const widths = out.art.altset.split(', ').map((x) => Number(x.split(' ')[1].replace('w', '')));
+    return { url: out.art.alt, width: out.art.width, max: Math.max(...widths) }; // the Commons second try (the archive is JPEG only)
   };
   const plain = await sizes({});
   assert.ok(plain.max >= 1280, 'a normal work offers the wide steps');
@@ -728,4 +729,12 @@ test('tests/mocks.json answers every part the transform can ask for (SHARDS), fo
   const missing = [];
   for (const [o, n] of Object.entries(t.SHARDS)) for (let k = 0; k < n + 3; k++) if (!keys.some((re) => re.test(`${t.DATA_BASES[0]}${o}-${k}.json`))) missing.push(`${o}-${k}`);
   assert.deepStrictEqual(missing, [], 'unmocked parts (three more than SHARDS are asked for, for the next data set)');
+});
+
+test('archive: the Frame box scaled per ?w= variant, never upscaled, one entry per width (Impression, Sunrise measured: w=800 is 580 px wide)', () => {
+  const a = t.archiveSet('Q328523', 'landscape', 5773, 4478);
+  assert.deepStrictEqual(a.map((e) => e.px), [580, 754, 928, 1358, 1856]);
+  assert.strictEqual(a[0].url, 'https://trmnl.bettens.dev/masterworks-archive/img/Q328523.jpg?w=800');
+  assert.strictEqual(a[4].url, 'https://trmnl.bettens.dev/masterworks-archive/img/Q328523.jpg');
+  assert.deepStrictEqual(t.archiveSet('Q1', 'portrait', 600, 900).map((e) => e.px), [450, 585, 600]); // small file: stops at its own width
 });

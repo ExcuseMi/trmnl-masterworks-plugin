@@ -3,7 +3,7 @@
 # Pixel guard: what the Frame path must not change. The renders of the other screens (X, OG, small lg screens), with the
 # museum label only and with the weather (a fixed fixture, so no clock in the picture), are compared with the committed
 # renders in tests/golden/ (ImageMagick compare, a few pixels of dither noise allowed).
-# The work image is a committed local file (tests/fixtures/img/<work>.jpg) served in place of every Commons URL, so no
+# The work image is a committed local file (tests/fixtures/img/<work>.jpg) served in place of every archive and Commons URL, so no
 # render hits the network and the tones never change between runs; a render that asks for any other outside image fails.
 # Update on purpose: GOLDEN=update trmnlp test tests/golden_spec.rb
 require 'json'
@@ -53,11 +53,11 @@ RSpec.describe 'Masterworks pixel guard for the screens that are not the Frame' 
   IMAGE_HOST = %r{https?://(?!127\.0\.0\.1)[^\s"'<>),;]+\.(?:jpe?g|png|gif|webp|tiff?|svg)\b[^\s"'<>),;]*}i
   FIXTURE_IMAGES = File.join(__dir__, 'fixtures', 'img')
 
-  # Every Commons image URL the page names (read from the unloaded page, so a width the data does not list is covered),
+  # Every archive and Commons image URL the page names (read from the unloaded page, so a width the data does not list is covered),
   # each answered by the work's local picture.
   def image_overrides(work, render_args)
     html = trmnl.render(view: render_args.delete(:view), **render_args).html
-    html.scan(%r{https://upload\.wikimedia\.org/[^\s"'<>),;]+}).uniq.to_h do |url|
+    html.scan(%r{https://(?:upload\.wikimedia\.org|trmnl\.bettens\.dev/masterworks-archive)/[^\s"'<>),;]+}).uniq.to_h do |url|
       [url, { body: File.binread(File.join(FIXTURE_IMAGES, "#{work}.jpg")), content_type: 'image/jpeg' }]
     end
   end

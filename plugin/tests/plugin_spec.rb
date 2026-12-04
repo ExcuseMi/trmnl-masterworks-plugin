@@ -43,7 +43,7 @@ RSpec.describe 'Masterworks' do
     trmnl.render(view:, device:, orientation:, mocks:, custom_fields: custom_fields.merge(fields))
   end
 
-  def wait(page) = page.has_css?('img.image') # the page is drawn
+  def wait(page) = page.has_css?('img.image', visible: :all) # the page is drawn (a picture that never loads is hidden for its placeholder)
 
   def rect(page, selector)
     wait(page)
@@ -66,7 +66,7 @@ RSpec.describe 'Masterworks' do
             page = screen(view, device, mocks: m)
             wait(page)
             expect(page.all('[data-block="primary"][data-gallery], [data-block="primary"][data-mode="full"]').length).to eq(1)
-            expect(page).to have_css('img.image.image-dither')
+            expect(page).to have_css('img.image.image-dither', visible: :all)
             expect(page).to have_no_css('.title_bar')
             expect(page.evaluate("getComputedStyle(document.querySelector('img.image')).objectFit")).to eq('cover')
           end
@@ -235,8 +235,7 @@ RSpec.describe 'Masterworks' do
         page = screen('full', device, orientation: 'portrait')
         wait(page)
         src = page.evaluate("document.querySelector('img.image').getAttribute('src')")
-        file = URI.decode_uri_component(src.split('/')[-2])
-        expect(fixture('portrait')['w'].map { |w| w['f'].tr(' ', '_') }).to include(file)
+        expect(fixture('portrait')['w'].map { |w| w['i'] }).to include(src[%r{/img/(Q\d+)\.jpg}, 1]) # the archive names a work by its Q-number
       end
     end
   end
@@ -250,8 +249,9 @@ RSpec.describe 'Masterworks' do
     let(:state) { { 'h' => [dark['i'][1..].to_i] } }
     let(:model) { trmnl.transform(mocks: two, custom_fields:, state:).data }
     # trmnlp's asset overrides do not reach the browser's picture requests, so the failure is the browser's own error event, fired on the image
+    # a picture fails twice: from our archive, then from Commons (data-alt)
     def fail_picture(page, block)
-      page.evaluate("document.querySelector('[data-block=\"#{block}\"] img').dispatchEvent(new Event('error'))")
+      2.times { page.evaluate("document.querySelector('[data-block=\"#{block}\"] img').dispatchEvent(new Event('error'))") }
       Kernel.sleep(0.3)
     end
 
@@ -297,13 +297,16 @@ RSpec.describe 'Masterworks' do
       end
     end
 
-    it 'both pictures failing leaves the backup\'s mat and label (the clean fallback), never a blank screen' do
+    it 'both pictures failing (archive and Commons) leaves the backup\'s mat and label and a placeholder, never a blank frame' do
       page = trmnl.render(view: 'full', device: 'og_png', mocks: two, custom_fields:, state:)
       wait(page)
       fail_picture(page, 'primary')
-      page.evaluate("document.querySelector('[data-block=\"backup\"] img').dispatchEvent(new Event('error'))")
+      fail_picture(page, 'backup')
       expect(visible_block(page, 'backup')).to be(true)
       expect(backup_text(page)).to include(dark['t'])
+      # no broken-image outline: the picture is hidden and its box shows the title and a note
+      expect(page.evaluate("document.querySelector('[data-block=\"backup\"] img').classList.contains('hidden')")).to be(true)
+      expect(page.evaluate("document.querySelector('[data-block=\"backup\"] [data-nopic]').classList.contains('hidden')")).to be(false)
     end
 
     it 'the backup picture is not requested while the primary shows: it has no src until the primary fails, then the swap gives it one' do
@@ -315,7 +318,7 @@ RSpec.describe 'Masterworks' do
       expect(page.evaluate("document.querySelector('[data-block=\"backup\"] img').dataset.src")).to include('http')
       expect(page.evaluate("document.querySelector('[data-block=\"primary\"] img').getAttribute('onerror')")).to include('hidden')
       fail_picture(page, 'primary')
-      expect(page.evaluate("document.querySelector('[data-block=\"backup\"] img').getAttribute('src')")).to eq(page.evaluate("document.querySelector('[data-block=\"backup\"] img').dataset.src")), 'the failing primary makes the backup request'
+      expect(page.evaluate("document.querySelector('[data-block=\"backup\"] img').hasAttribute('src')")).to be(true), 'the failing primary makes the backup request'
       expect(visible_block(page, 'backup')).to be(true)
     end
 
@@ -370,11 +373,12 @@ RSpec.describe 'Masterworks' do
   end
 
   describe 'the transform' do
-    it 'stays inside the serverless limits and gives a Commons thumbnail at a standard width' do
+    it 'stays inside the serverless limits and gives an archive picture, with a Commons thumbnail at a standard width as the second try' do
       run = trmnl.transform(mocks:, custom_fields:)
       expect(run).to stay_within_serverless_limits
       expect(run.error).to be_nil
-      expect(run.data['art']['url']).to match(%r{\Ahttps://upload\.wikimedia\.org/wikipedia/commons/thumb/\h/\h\h/.+/(120|250|500|960|1280|1920)px-})
+      expect(run.data['art']['url']).to match(%r{\Ahttps://trmnl\.bettens\.dev/masterworks-archive/img/Q\d+\.jpg(\?w=\d+)?\z})
+      expect(run.data['art']['alt']).to match(%r{\Ahttps://upload\.wikimedia\.org/wikipedia/commons/thumb/\h/\h\h/.+/(120|250|500|960|1280|1920)px-})
     end
 
     it 'never repeats a work of the last fifty' do

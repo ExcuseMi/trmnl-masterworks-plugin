@@ -20,6 +20,10 @@
 {% else %}
   {% assign mat = "bg--white dark:bg--black" %}{% assign ink = "text--black dark:text--white" %}
 {% endif %}
+{% comment %} The picture's load chain (2026-12-04: Commons refused TRMNL's renderer, rate-limited by IP, and the device showed an empty frame): our archive (art.url, transform.js archiveSet), then Commons (art.alt), then the primary swaps to the backup work (swap, see main); when nothing loads, the picture box shows the work's title and a short note instead of Chromium's broken-image outline. {% endcomment %}
+{% capture isrc %}{% if block == "backup" %}data-src="{{ art.url }}" data-srcset="{{ art.srcset }}"{% else %}src="{{ art.url }}" srcset="{{ art.srcset }}"{% endif %}{% if art.alt %} data-alt="{{ art.alt }}" data-altset="{{ art.altset }}"{% endif %}{% endcapture %}
+{% capture onfail %}var a=this.dataset.alt;if(a){this.removeAttribute('data-alt');this.srcset=this.dataset.altset||'';this.src=a;}else{ {%- if swap != blank and block != "backup" -%}{{ swap }}{%- else -%}this.onerror=null;this.classList.add('hidden');var n=this.parentNode;while(n&&!n.querySelector('[data-nopic]'))n=n.parentNode;if(n)n.querySelector('[data-nopic]').classList.remove('hidden'); {%- endif -%} }{% endcapture %}
+{% capture nopic %}<div class="hidden absolute top--0 left--0 w--full h--full flex flex--col flex--center gap--small p--4 {{ mat }}" data-nopic="1"><span class="title {{ tcls }} {{ ink }} block text--center">{{ art.title | escape }}</span><span class="label {{ dcls }} {{ ink }} block text--center">The picture could not load. It comes back at a later refresh.</span></div>{% endcapture %}
 {% if gv.mode == "frame" %}
 {% comment %} Frame, X and OG with info on (layouts in transform.js, FRAME_ constants and FRAME_PROFILES): band (a wide work covers a band, the row under it), below (the whole work, the row under it in its width), column (the whole work, the column on its right, the label at the bottom on the work's bottom edge), stack (portrait screen, wide work: the work in the full width, the column under it). One row or one column, no rules; three sizes (the day number, primary and secondary lines), the events bold, the painting's title regular weight. The fit script in main measures, drops, aligns the baselines and grows the work. {% endcomment %}
 {% assign c = inf.cls %}
@@ -49,7 +53,7 @@
       <span class="{{ c.small }} {{ ink }} block text--left shrink-0" data-who="1" data-drop="6">{{ inf.who | escape }}</span>
       {% if inf.coll != blank %}<span class="{{ c.small }} {{ ink }} block text--left shrink-0" data-museum="1" data-drop="{% if inrow %}4{% else %}0{% endif %}">{{ inf.coll | escape }}</span>{% endif %}
     {% if inrow %}</div>{% endif %}</div>{% endif %}{% endcapture %}
-{% capture img %}{{ czo }}<img {% if block == "backup" %}data-src="{{ art.url }}" data-srcset="{{ art.srcset }}"{% else %}src="{{ art.url }}" srcset="{{ art.srcset }}"{% endif %} sizes="{{ inf.artw | times: czk | divided_by: 100 }}vw"{% if block == "backup" %}{% elsif swap != blank %} onerror="{{ swap }}"{% endif %} class="image image--cover image-dither block{{ cza }}{% if lay == "band" %}{% unless art.crop %} absolute top--0 left--0{% endunless %}{% endif %} w--full h--full" alt="" />{{ czc }}{% endcapture %}
+{% capture img %}{{ czo }}<img {{ isrc }} sizes="{{ inf.artw | times: czk | divided_by: 100 }}vw" onerror="{{ onfail }}" class="image image--cover image-dither block{{ cza }}{% if lay == "band" %}{% unless art.crop %} absolute top--0 left--0{% endunless %}{% endif %} w--full h--full" alt="" />{{ czc }}{{ nopic }}{% endcapture %}
 {% capture picture %}<div class="relative w--[{{ inf.artw }}cqw] h--[{{ inf.arth }}cqh] shrink-0 {{ mat }}" data-picture="1" data-adj="1">{{ img }}</div>{% endcapture %}
 {% capture picture2 %}<div class="relative w--full h--[{{ inf.arth }}cqh] shrink-0 {{ mat }}" data-picture="1" data-adj="1">{{ img }}</div>{% endcapture %}
 {% capture mgap %}<div class="w--full h--[{{ inf.margin }}px] shrink-0"></div>{% endcapture %}
@@ -90,7 +94,7 @@
 {% comment %} fill on and info on: the work fills the band above the strip edge to edge, from the top of the screen; the strip is full width under it on the mat's colour, its text inside the margins {% endcomment %}
 <div class="layout layout--col gap--none p--0 {{ mat }}{% if block == "backup" %} hidden{% endif %}" data-mode="full" data-block="{{ block }}"{% if art.kind == "big" or trmnl.device.model == "frame" %} data-frame="1"{% endif %}>
   <div class="relative w--full h--[{{ inf.band }}cqh]" data-fill-band="1">
-    {{ czo }}<img {% if block == "backup" %}data-src="{{ art.url }}" data-srcset="{{ art.srcset }}"{% else %}src="{{ art.url }}" srcset="{{ art.srcset }}"{% endif %} sizes="{{ czk }}vw"{% if block == "backup" %}{% elsif swap != blank %} onerror="{{ swap }}"{% endif %} class="image image--{{ gv.fit }} image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}
+    {{ czo }}<img {{ isrc }} sizes="{{ czk }}vw" onerror="{{ onfail }}" class="image image--{{ gv.fit }} image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}{{ nopic }}
   </div>
   <div class="flex flex--col flex--bottom flex--center-x w--full h--[{{ 100 | minus: inf.band }}cqh] {{ mat }}">
     <div class="w--[{{ inf.stripw }}cqw]" data-info-block="below">
@@ -102,7 +106,7 @@
 {% elsif gv.mode == "full" %}
 <div class="layout layout--center p--0{% if block == "backup" %} hidden{% endif %}" data-mode="full" data-block="{{ block }}">
   <div class="relative w--full h--full bg--white">
-    {{ czo }}<img {% if block == "backup" %}data-src="{{ art.url }}" data-srcset="{{ art.srcset }}"{% else %}src="{{ art.url }}" srcset="{{ art.srcset }}"{% endif %} sizes="{{ czk }}vw"{% if block == "backup" %}{% elsif swap != blank %} onerror="{{ swap }}"{% endif %} class="image image--{{ gv.fit }} image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}
+    {{ czo }}<img {{ isrc }} sizes="{{ czk }}vw" onerror="{{ onfail }}" class="image image--{{ gv.fit }} image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}{{ nopic }}
   </div>
 </div>
 {% else %}
@@ -113,7 +117,7 @@
 {% capture bevel %}
     {% comment %} the picture in a whole-percent sized box on the mat: no outline, the mat alone frames the work (owner 2026-11-17); the picture covers its box {% endcomment %}
     <div class="relative {{ mat }} {% if inf or gl.col %}w--[{{ gl.a }}cqw]{% else %}w--full{% endif %} h--[{{ gl.b }}cqh]" data-bevel="1"{% if art.line %} data-keyline="1"{% endif %}>
-      {{ czo }}<img {% if block == "backup" %}data-src="{{ art.url }}" data-srcset="{{ art.srcset }}"{% else %}src="{{ art.url }}" srcset="{{ art.srcset }}"{% endif %} sizes="{{ gl.a | times: czk | divided_by: 100 }}vw"{% if block == "backup" %}{% elsif swap != blank %} onerror="{{ swap }}"{% endif %} class="image image--cover image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}
+      {{ czo }}<img {{ isrc }} sizes="{{ gl.a | times: czk | divided_by: 100 }}vw" onerror="{{ onfail }}" class="image image--cover image-dither block{{ cza }} w--full h--full" alt="" />{{ czc }}{{ nopic }}
       {% if art.line %}
       <div class="absolute top--0 left--0 z--2 w--full h--[1px] {{ keyline }}" data-keyline-edge="1"></div>
       <div class="absolute bottom--0 left--0 z--2 w--full h--[1px] {{ keyline }}" data-keyline-edge="1"></div>
@@ -246,7 +250,7 @@
 
 {% template main %}
 {% if art.url %}
-{% comment %} The primary block is shown; when its picture fails to load, its onerror hides it and shows the backup block (a second, famous work with its own label, look and mat). If the backup's picture fails too, its mat and label stay: the clean fallback. The swap uses Framework classes only (hidden); no style=. {% endcomment %}
+{% comment %} The primary block is shown; when its picture fails to load, its onerror hides it and shows the backup block (a second, famous work with its own label, look and mat). If the backup's picture fails too (archive and Commons), its picture box shows the title and a note (nopic in work). The swap uses Framework classes only (hidden); no style=. {% endcomment %}
 {% assign swap = "" %}
 {% if backup.art.url %}{% assign swap = "var v=this.closest('.view')||document,b=v.querySelector('[data-block=backup]'),p=v.querySelector('[data-block=primary]');if(b&&p){var i=b.querySelector('img[data-src]');if(i){i.srcset=i.dataset.srcset||'';i.src=i.dataset.src;}p.classList.add('hidden');b.classList.remove('hidden');window.mwFit&&window.mwFit();}" %}{% endif %}
 {% render "work", trmnl:trmnl, art:art, geo:geo, info:info, vname:vname, block:"primary", swap:swap %}
