@@ -111,7 +111,7 @@ test('family flags follow the rule: a curator flag hides unless the review says 
   assert.ok(works.filter((w) => w.i === 'Q19967004').every((w) => w.u) && review.Q19967004 === 'hide');
 });
 
-test('the famous works show with Family friendly on: of the 300 most famous exactly the 23 looked at and kept are hidden, none on a curator doubt', () => {
+test('the famous works show with Family friendly on: of the 300 most famous exactly the 32 looked at and kept are hidden, none on a curator doubt', () => {
   const review = loadReview(), hidden = famous(300).filter((w) => w.u);
   assert.deepStrictEqual(hidden.filter((w) => review[w.i] !== 'hide').map((w) => `${w.i} ${w.t}`), [], 'a famous work is hidden only by a decision made on its picture');
   assert.strictEqual(hidden.length, FAMOUS_HIDDEN, `${hidden.length} of the 300 most famous are hidden`);
@@ -120,7 +120,7 @@ test('the famous works show with Family friendly on: of the 300 most famous exac
   const share = unique.filter((w) => w.u).length / unique.length;
   assert.ok(share < 0.15, `${(100 * share).toFixed(1)} % of all works are hidden (was 30 %)`);
 });
-const FAMOUS_HIDDEN = 23; // decided 2026-11-19 by looking at each of the 72 the rule still hid (113 before); change only with family-review.json
+const FAMOUS_HIDDEN = 32; // 23 decided 2026-11-19 by looking at each of the 72 the rule still hid (113 before); 9 more 2026-12-10 (owner: a bare breast is not family friendly); change only with family-review.json
 
 test('the family rule: a curator flag counts, a doubt does not; the review is applied last', () => {
   assert.strictEqual(suspectOf({ flag: 'nudity', doubt: [] }), 'flag');
